@@ -43,7 +43,7 @@ def generate_windows_html(html_fragment):
 
 
 def fix_clipboard():
-    """Core logic to convert Gemini LaTeX to MathML for Word"""
+    """Core logic to convert AI LaTeX to MathML for Word"""
     try:
         win32clipboard.OpenClipboard()
     except Exception:
@@ -130,7 +130,7 @@ def fix_clipboard():
 class OptimizerApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Gemini to Word Optimizer")
+        self.root.title("AI to Word Optimizer")
         self.root.geometry("450x420")
         self.root.resizable(False, False)
 
@@ -148,7 +148,7 @@ class OptimizerApp:
 
         self.status_label = tk.Label(
             top_frame,
-            text="Copy text from Gemini to start...",
+            text="Copy text from AI to start...",
             font=("Segoe UI", 10),
             fg="#666",
         )
