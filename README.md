@@ -1,7 +1,13 @@
 # Universal AI-to-Word Equation Optimizer 🧮
 
 *(متن فارسی پایین‌تر قرار دارد / Persian version below)*
+## Screenshots
 
+
+### Word Equation Output
+![Word Output Without repo](images/before.png) ![Word Output With repo](images/after.png)
+
+---
 A lightweight Python utility that bridges the gap between AI-generated LaTeX and Microsoft Word.  
 This tool monitors your clipboard and automatically converts LaTeX equations from popular AI assistants into native Word-compatible MathML equations, enabling seamless paste support with fully editable Office Math objects.
 ---
@@ -12,14 +18,7 @@ This tool monitors your clipboard and automatically converts LaTeX equations fro
 https://iutbox.iut.ac.ir/index.php/s/YCZ8drK3jopLJ7k
 ```
 ---
-## Screenshots
 
-
-### Word Equation Output
-![Word Output Without repo](images/before.png)
-![Word Output With repo](images/after.png)
-
----
 
 ## ✨ Features
 
