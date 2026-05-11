@@ -1,4 +1,4 @@
-# Universal AI-to-Word Equation Optimizer 🧮
+# AI-to-Word Equation Copying Optimizer 🧮
 
 *(متن فارسی پایین‌تر قرار دارد / Persian version below)*
 ## Screenshots
@@ -88,7 +88,7 @@ The equations will automatically appear as native editable Word equations.
 ---
 
 
-# بهینه‌ساز جهانی فرمول‌های هوش مصنوعی برای Word 🧮
+# بهینه‌ساز فرمول‌های هوش مصنوعی برای Microsoft Word 🧮
 
 یک ابزار سبک و کاربردی پایتون برای تبدیل فرمول‌های LaTeX تولیدشده توسط مدل‌های مختلف هوش مصنوعی به معادلات استاندارد و قابل ویرایش Microsoft Word.
 
