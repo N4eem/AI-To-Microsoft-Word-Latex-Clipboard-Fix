@@ -1,19 +1,24 @@
-# Universal AI-to-Word Equation Optimizer 🧮
+# AI-to-Word Equation Copying Optimizer 🧮
 
 *(متن فارسی پایین‌تر قرار دارد / Persian version below)*
-
-A lightweight Python utility that bridges the gap between AI-generated LaTeX and Microsoft Word.  
-This tool monitors your clipboard and automatically converts LaTeX equations from popular AI assistants into native Word-compatible MathML equations, enabling seamless paste support with fully editable Office Math objects.
-
----
 ## Screenshots
 
 
 ### Word Equation Output
-![Word Output Without repo](images/before.png)
-![Word Output With repo](images/after.png)
+![Word Output Without repo](images/before.png) ![Word Output With repo](images/after.png)
 
 ---
+A lightweight Python utility that bridges the gap between AI-generated LaTeX and Microsoft Word.  
+This tool monitors your clipboard and automatically converts LaTeX equations from popular AI assistants into native Word-compatible MathML equations, enabling seamless paste support with fully editable Office Math objects.
+---
+
+# لینک دانلود داخلی برای ویندوز بدون نیاز به نصب 🧮
+
+```bash
+https://iutbox.iut.ac.ir/index.php/s/YCZ8drK3jopLJ7k
+```
+---
+
 
 ## ✨ Features
 
@@ -83,7 +88,7 @@ The equations will automatically appear as native editable Word equations.
 ---
 
 
-# بهینه‌ساز جهانی فرمول‌های هوش مصنوعی برای Word 🧮
+# بهینه‌ساز فرمول‌های هوش مصنوعی برای Microsoft Word 🧮
 
 یک ابزار سبک و کاربردی پایتون برای تبدیل فرمول‌های LaTeX تولیدشده توسط مدل‌های مختلف هوش مصنوعی به معادلات استاندارد و قابل ویرایش Microsoft Word.
 
