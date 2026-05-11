@@ -4,7 +4,13 @@
 
 A lightweight Python utility that bridges the gap between AI-generated LaTeX and Microsoft Word.  
 This tool monitors your clipboard and automatically converts LaTeX equations from popular AI assistants into native Word-compatible MathML equations, enabling seamless paste support with fully editable Office Math objects.
+---
 
+# لینک دانلود داخلی 🧮
+
+```bash
+https://iutbox.iut.ac.ir/index.php/s/YCZ8drK3jopLJ7k
+```
 ---
 ## Screenshots
 
