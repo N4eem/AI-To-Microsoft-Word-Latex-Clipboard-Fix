@@ -4,8 +4,10 @@
 ## Screenshots
 
 
-### Word Equation Output
-![Word Output Without repo](images/before.png) ![Word Output With repo](images/after.png)
+### Word Equation Output Before:
+![Word Output Without repo](images/before.png) 
+### Word Equation Output After:
+![Word Output With repo](images/after.png)
 
 ---
 A lightweight Python utility that bridges the gap between AI-generated LaTeX and Microsoft Word.  
