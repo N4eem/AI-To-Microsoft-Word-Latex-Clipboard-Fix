@@ -74,11 +74,6 @@ The equations will automatically appear as native editable Word equations.
 
 ---
 
-## 📝 License
-
-This project is licensed under the MIT License.
-
----
 
 # بهینه‌ساز جهانی فرمول‌های هوش مصنوعی برای Word 🧮
 
