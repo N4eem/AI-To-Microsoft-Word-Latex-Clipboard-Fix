@@ -323,7 +323,7 @@ def fix_clipboard():
         data = win32clipboard.GetClipboardData(html_fmt)
         html_str = data.decode("utf-8", errors="ignore")
 
-        if "data-math" not in html_str:
+        if not re.search(r'data-math(?:-source)?="', html_str):
             # اگر HTML جدول واقعی دارد، ساختارش را خراب نکن
             if "<table" in html_str.lower():
                 return _convert_html_dollars(html_fmt, html_str)
@@ -357,14 +357,15 @@ def fix_clipboard():
 
         def replace_math_tag(m):
             latex_formula = html.unescape(m.group(2))
+            display = "block" if 'data-math-display="true"' in m.group(0) else "inline"
             found_formulas.append(latex_formula)
             try:
-                return latex2mathml.converter.convert(latex_formula)
+                return latex2mathml.converter.convert(latex_formula, display=display)
             except Exception:
                 return m.group(0)
 
         new_fragment = re.sub(
-            r'<([a-zA-Z]+)[^>]*?data-math="([^"]+)"[^>]*>.*?</\1>',
+            r'<([a-zA-Z]+)[^>]*?data-math(?:-source)?="([^"]+)"[^>]*>.*?</\1>',
             replace_math_tag,
             fragment,
             flags=re.DOTALL,
