@@ -19,6 +19,34 @@ except ImportError:
     sys.exit()
 
 
+CF_UNICODETEXT = 13
+
+# الگوی تشخیص فرمول در متن ساده: $$..$$ ، \[..\] ، \(..\) و $..$
+MATH_RE = re.compile(
+    r"\$\$(.+?)\$\$"
+    r"|\\\[(.+?)\\\]"
+    r"|\\\((.+?)\\\)"
+    r"|(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$",
+    re.DOTALL,
+)
+
+# تشخیص نشانه‌های Markdown: تیتر، bold، یا سطر جدول
+MD_HINT_RE = re.compile(r"^\s*#{1,6}\s|\*\*|^\s*\|.*\|\s*$", re.MULTILINE)
+
+# سطر جداکننده‌ی جدول مثل |---|:---:|
+TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
+
+# سطر جدول با جداکننده Tab (کپی از جدول واقعی)
+TAB_ROW_RE = re.compile(r"^[^\t]*\t[^\t]*(\t[^\t]*)*$")
+
+RLM = "\u200f"  # نشانهٔ نامرئی راست‌به‌چپ
+ARABIC_RE = re.compile(r"[\u0600-\u06FF]")
+
+# یک «تکه لاتین»: کلمه/عدد/واحد، با فاصله یا . _ - / · × میان اجزا
+_W = r"[A-Za-z0-9Ωµμ°²³⁻¹%]+"
+LATIN_RE = re.compile(_W + r"(?:(?:[._\-/·×]|\s)" + _W + r")*")
+
+
 def generate_windows_html(html_fragment):
     """Reconstructs the Windows Clipboard HTML format headers"""
     header = (
@@ -42,6 +70,243 @@ def generate_windows_html(html_fragment):
     return (actual_header + prefix + html_fragment + suffix).encode("utf-8")
 
 
+def _inline(text, slots, rtl):
+    """escape، علامت‌گذاری جهت، bold، کد درون‌خطی و برگرداندن فرمول‌ها"""
+    out = []
+    for tok in re.split(r"(\x00\d+\x00)", text):
+        m = re.fullmatch(r"\x00(\d+)\x00", tok)
+        if m:
+            mathml = slots[int(m.group(1))]
+            out.append(RLM + mathml + RLM if rtl else mathml)
+        elif rtl:
+            last = 0
+            for mm in LATIN_RE.finditer(tok):
+                out.append(html.escape(tok[last:mm.start()]))
+                out.append(html.escape(mm.group(0)) + RLM)
+                last = mm.end()
+            out.append(html.escape(tok[last:]))
+        else:
+            out.append(html.escape(tok))
+
+    s = "".join(out)
+    s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
+    s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+    return s
+
+
+def _el(tag, text, slots, extra=""):
+    """یک عنصر HTML با جهت صریح (rtl اگر متن فارسی دارد)"""
+    rtl = bool(ARABIC_RE.search(text))
+    d = "rtl" if rtl else "ltr"
+    return f'<{tag} dir="{d}" {extra}>{_inline(text, slots, rtl)}</{tag}>'
+
+
+def _split_row(line):
+    """یک سطر جدول Markdown را به لیست سلول‌ها تبدیل می‌کند"""
+    line = line.strip()
+    if line.startswith("|"):
+        line = line[1:]
+    if line.endswith("|"):
+        line = line[:-1]
+    return [cell.strip() for cell in line.split("|")]
+
+
+def markdown_to_html(text):
+    """متن Markdown را به HTML تبدیل می‌کند: جدول، تیتر، لیست، bold و فرمول"""
+    slots = []
+    formulas = []
+
+    # ه + همزهٔ ترکیبی را به نویسهٔ یکپارچهٔ «ۀ» تبدیل می‌کنیم
+    text = text.replace("\u0647\u0654", "\u06c0").replace("\u0654", "")
+
+    def math_repl(m):
+        latex = next(g for g in m.groups() if g is not None).strip()
+        is_display = m.group(1) is not None or m.group(2) is not None
+        try:
+            slots.append(
+                latex2mathml.converter.convert(
+                    latex, display="block" if is_display else "inline"
+                )
+            )
+            formulas.append(latex)
+        except Exception:
+            slots.append(html.escape(m.group(0)))
+        return f"\x00{len(slots) - 1}\x00"
+
+    # فرمول‌ها اول جایگزین می‌شوند تا ساختار خط‌ها و | های جدول خراب نشود
+    text = MATH_RE.sub(math_repl, text.replace("\r\n", "\n"))
+
+    out = []
+    lines = text.split("\n")
+    i = 0
+    in_list = False
+
+    while i < len(lines):
+        stripped = lines[i].strip()
+        bullet = re.match(r"^[-*•]\s+(.*)$", stripped)
+        heading = re.match(r"^(#{1,6})\s+(.*)$", stripped)
+
+        # اگر لیست تمام شده، برچسب بستن را بگذار
+        if in_list and not bullet:
+            out.append("</ul>")
+            in_list = False
+
+        if not stripped:
+            i += 1
+
+        elif (
+            "|" in stripped
+            and i + 1 < len(lines)
+            and TABLE_SEP_RE.match(lines[i + 1].strip())
+        ):
+            header = _split_row(stripped)
+            i += 2
+            rows = []
+            while i < len(lines) and "|" in lines[i]:
+                rows.append(_split_row(lines[i]))
+                i += 1
+
+            tdir = "rtl" if ARABIC_RE.search(" ".join(header)) else "ltr"
+            out.append(
+                f'<table dir="{tdir}" border="1" style="border-collapse:collapse">'
+            )
+            out.append(
+                "<tr>"
+                + "".join(
+                    _el("th", c, slots, 'style="padding:6px;background:#eeeeee"')
+                    for c in header
+                )
+                + "</tr>"
+            )
+            for row in rows:
+                out.append(
+                    "<tr>"
+                    + "".join(_el("td", c, slots, 'style="padding:6px"') for c in row)
+                    + "</tr>"
+                )
+            out.append("</table>")
+
+        elif (
+            TAB_ROW_RE.match(lines[i])
+            and i + 1 < len(lines)
+            and TAB_ROW_RE.match(lines[i + 1])
+        ):
+            # جدول با جداکنندهٔ Tab (کپی از جدول واقعی)
+            rows = []
+            while i < len(lines) and TAB_ROW_RE.match(lines[i]):
+                rows.append([c.strip() for c in lines[i].split("\t")])
+                i += 1
+
+            tdir = "rtl" if ARABIC_RE.search(" ".join(rows[0])) else "ltr"
+            out.append(
+                f'<table dir="{tdir}" border="1" style="border-collapse:collapse">'
+            )
+            for r, row in enumerate(rows):
+                tag = "th" if r == 0 else "td"
+                style = (
+                    'style="padding:6px;background:#eeeeee"'
+                    if r == 0
+                    else 'style="padding:6px"'
+                )
+                out.append(
+                    "<tr>" + "".join(_el(tag, c, slots, style) for c in row) + "</tr>"
+                )
+            out.append("</table>")
+
+        elif heading:
+            level = len(heading.group(1))
+            out.append(_el(f"h{level}", heading.group(2), slots))
+            i += 1
+
+        elif bullet:
+            if not in_list:
+                out.append("<ul>")
+                in_list = True
+            out.append(_el("li", bullet.group(1), slots))
+            i += 1
+
+        elif re.match(r"^(-{3,}|\*{3,})$", stripped):
+            out.append("<hr>")
+            i += 1
+
+        else:
+            out.append(_el("p", stripped, slots))
+            i += 1
+
+    if in_list:
+        out.append("</ul>")
+
+    return "".join(out), formulas
+
+
+def _convert_plain_text(html_fmt):
+    """متن Markdown کلیپ‌بورد را تبدیل می‌کند. کلیپ‌بورد باید از قبل باز باشد"""
+    if not win32clipboard.IsClipboardFormatAvailable(CF_UNICODETEXT):
+        return False, "No text found in clipboard.", ""
+
+    text = win32clipboard.GetClipboardData(CF_UNICODETEXT)
+    if not (MATH_RE.search(text) or MD_HINT_RE.search(text)):
+        return False, "No math formulas detected.", ""
+
+    fragment, formulas = markdown_to_html(text)
+
+    win32clipboard.EmptyClipboard()
+    # HTML برای Word و متن ساده برای برنامه‌های دیگر
+    win32clipboard.SetClipboardData(html_fmt, generate_windows_html(fragment))
+    win32clipboard.SetClipboardData(CF_UNICODETEXT, text)
+
+    preview_text = f"Converted Formulas ({len(formulas)}):\n" + "-" * 35 + "\n"
+    preview_text += "\n\n".join(formulas)
+    return True, f"Success! {len(formulas)} formulas optimized.", preview_text
+
+
+def _convert_html_dollars(html_fmt, html_str):
+    """فرمول‌های $..$ داخل HTML موجود را به MathML می‌برد و بقیهٔ ساختار (جدول) را نگه می‌دارد"""
+    match = re.search(
+        r"<!--StartFragment-->(.*?)<!--EndFragment-->",
+        html_str,
+        re.DOTALL | re.IGNORECASE,
+    )
+    if not match:
+        return False, "No math formulas detected.", ""
+    fragment = match.group(1)
+
+    formulas = []
+
+    def repl(m):
+        latex = html.unescape(next(g for g in m.groups() if g is not None)).strip()
+        is_display = m.group(1) is not None or m.group(2) is not None
+        try:
+            mathml = latex2mathml.converter.convert(
+                latex, display="block" if is_display else "inline"
+            )
+            formulas.append(latex)
+            return RLM + mathml + RLM
+        except Exception:
+            return m.group(0)
+
+    new_fragment = MATH_RE.sub(repl, fragment)
+    if not formulas:
+        return False, "No math formulas detected.", ""
+
+    # اصلاح «هٔ» در مسیر HTML
+    new_fragment = new_fragment.replace("\u0647\u0654", "\u06c0").replace("\u0654", "")
+
+    # متن ساده را قبل از پاک‌کردن کلیپ‌بورد نگه می‌داریم
+    plain = None
+    if win32clipboard.IsClipboardFormatAvailable(CF_UNICODETEXT):
+        plain = win32clipboard.GetClipboardData(CF_UNICODETEXT)
+
+    win32clipboard.EmptyClipboard()
+    win32clipboard.SetClipboardData(html_fmt, generate_windows_html(new_fragment))
+    if plain is not None:
+        win32clipboard.SetClipboardData(CF_UNICODETEXT, plain)
+
+    preview_text = f"Converted Formulas ({len(formulas)}):\n" + "-" * 35 + "\n"
+    preview_text += "\n\n".join(formulas)
+    return True, f"Success! {len(formulas)} formulas optimized.", preview_text
+
+
 def fix_clipboard():
     """Core logic to convert AI LaTeX to MathML for Word"""
     try:
@@ -53,13 +318,16 @@ def fix_clipboard():
         html_fmt = win32clipboard.RegisterClipboardFormat("HTML Format")
 
         if not win32clipboard.IsClipboardFormatAvailable(html_fmt):
-            return False, "No HTML data found in clipboard.", ""
+            return _convert_plain_text(html_fmt)
 
         data = win32clipboard.GetClipboardData(html_fmt)
         html_str = data.decode("utf-8", errors="ignore")
 
         if "data-math" not in html_str:
-            return False, "No math formulas (data-math) detected.", ""
+            # اگر HTML جدول واقعی دارد، ساختارش را خراب نکن
+            if "<table" in html_str.lower():
+                return _convert_html_dollars(html_fmt, html_str)
+            return _convert_plain_text(html_fmt)
 
         match = re.search(
             r"<!--StartFragment-->(.*?)<!--EndFragment-->",
@@ -88,11 +356,7 @@ def fix_clipboard():
         found_formulas = []
 
         def replace_math_tag(m):
-            latex_formula = m.group(2)
-
-            # ---> این خط را اضافه کنید تا مشکل < و > و سایر کاراکترهای HTML حل شود <---
-            latex_formula = html.unescape(latex_formula)
-
+            latex_formula = html.unescape(m.group(2))
             found_formulas.append(latex_formula)
             try:
                 return latex2mathml.converter.convert(latex_formula)
@@ -159,7 +423,7 @@ class OptimizerApp:
         )
         self.fix_btn.pack(pady=10)
 
-        self.auto_fix_var = tk.BooleanVar()
+        self.auto_fix_var = tk.BooleanVar(value=True)
         self.auto_fix_check = ttk.Checkbutton(
             top_frame,
             text="Enable Auto-Fix (Live Monitoring)",
@@ -218,7 +482,7 @@ class OptimizerApp:
             )
             self.status_label.config(
                 text=display_msg,
-                fg="#dc3545" if not auto and success is False else "#666",
+                fg="#666" if auto else "#dc3545",
             )
 
             if not auto:
