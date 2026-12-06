@@ -1,0 +1,2 @@
+latex2mathml
+pywin32
